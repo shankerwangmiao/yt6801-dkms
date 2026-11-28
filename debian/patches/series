@@ -3,3 +3,4 @@
 0003-add-a-Kbuild-file.patch
 0004-Add-necessary-definations-to-the-Kbuild-file.patch
 0005-Apply-function-rename-to-fix-compile-error-with-kern.patch
+0006-fxgmac_netdev_ops-no-need-to-include-.ndo_do_ioctl-a.patch

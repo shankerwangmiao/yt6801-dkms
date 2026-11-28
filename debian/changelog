@@ -1,6 +1,7 @@
 yt6801-dkms (1.0.31-2) UNRELEASED; urgency=medium
 
    * d/control: Update Vcs-* link (Closes: #1131358)
+   * d/patches: Fix build with kernel 7.4 (Closes: #1155585)
 
  -- Miao Wang <shankerwangmiao@gmail.com>  Mon, 30 Mar 2026 22:08:32 +0800
 
