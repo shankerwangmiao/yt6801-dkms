@@ -9,22 +9,25 @@ jobs:
       fail-fast: false
       matrix:
         kernel:
-          - version: "v6.18"
+          - version: "v7.4-rc2"
             patches: ""
             assert_have_all: true
-          - version: "v6.12"
+          - version: "linux-6.18.y"
             patches: ""
             assert_have_all: true
-          - version: "v6.6"
+          - version: "linux-6.12.y"
             patches: ""
-          - version: "v6.1"
+            assert_have_all: true
+          - version: "linux-6.6.y"
             patches: ""
-          - version: "v5.15"
-            patches: "52a9dab6d892"
-          - version: "v5.10"
-            patches: "1d489151e9f9 52a9dab6d892"
-          - version: "v5.4"
-            patches: "6c4798d3f08b 1d489151e9f9 52a9dab6d892"
+          - version: "linux-6.1.y"
+            patches: ""
+          - version: "linux-5.15.y"
+            patches: ""
+          - version: "linux-5.10.y"
+            patches: ""
+          - version: "linux-5.4.y"
+            patches: ""
         additional_configs: ["CONFIG_DCB=y CONFIG_VLAN_8021Q=m CONFIG_PCI_IOV=y", "CONFIG_DCB=n CONFIG_VLAN_8021Q=n CONFIG_PCI_IOV=n"]
     runs-on: ubuntu-latest
     steps:
@@ -47,6 +50,12 @@ jobs:
           if [ -n "${{matrix.kernel.patches}}" ]; then
             git -C "$HOME/kernel" -c user.name="Github Runner" -c user.email="github.runner@example.com" cherry-pick --empty=drop ${{matrix.kernel.patches}}
           fi
+          if [ "${{matrix.kernel.version}}" = "linux-5.4.y" ]; then (
+            cd "$HOME/kernel"
+            sed -i "/REALMODE_CFLAGS\t:=/s/:=/:= -std=gnu89/"  arch/x86/Makefile
+            sed -i "/KBUILD_CFLAGS :=/s/:=/:= -std=gnu89/" arch/x86/boot/compressed/Makefile
+            sed -i  '/\(CONFIG_X86\)/s/\\$/-std=gnu89 \\/'  drivers/firmware/efi/libstub/Makefile
+          ); fi
 
       - name: Set up kernel configuration
         run: |
