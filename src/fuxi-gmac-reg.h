@@ -16,11 +16,12 @@
  *
  */
 
-#ifndef __FXGMAC_GMAC_REG_H__
-#define __FXGMAC_GMAC_REG_H__
+#ifndef __FUXI_GMAC_REG_H__
+#define __FUXI_GMAC_REG_H__
 
 #define  ASIC_MODE
 
+#define PCI_DEVICE_ID_YT6801                    0x6801	/* FUXI */
 #define YT6801_NTO_VER                          0x01    // The first NTO version.
 #define YT6801_ECO1_VER                         0x03    // ECO1 back on 07/2023.
 #define YT6801_ECO2_VER                         0x04    // ECO2 back on 01/2026.
@@ -1120,6 +1121,8 @@
 #define TX_NORMAL_DESC3_TCPHDRLEN_LEN           4
 #define TX_NORMAL_DESC3_CPC_POS                 26  // CRC Pad Control.
 #define TX_NORMAL_DESC3_CPC_LEN                 2
+#define TX_NORMAL_DESC3_CPC_CRC_PADDING         0
+#define TX_NORMAL_DESC3_CPC_CRC_ONLY            1
 #define TX_NORMAL_DESC3_LD_POS                  28  // Last Descriptor.
 #define TX_NORMAL_DESC3_LD_LEN                  1
 #define TX_NORMAL_DESC3_FD_POS                  29  // First Descriptor.
@@ -1174,6 +1177,8 @@
 #define REG_MII_NEXT_PAGE                 0x07    /* Next page register          */
 #define REG_MII_LPR_NEXT_PAGE             0x08    /* LPR next page register      */
 #define REG_MII_CTRL1000                  0x09    /* 1000BASE-T control          */
+#define PHY_MII_CTRL1000_MS_PREF_POS      10
+#define PHY_MII_CTRL1000_MS_PREF_LEN      1
 #define PHY_MII_CTRL1000_1000FULL_POS     9
 #define PHY_MII_CTRL1000_1000FULL_LEN     1
 #define PHY_MII_CTRL1000_1000HALF_POS     8
@@ -1181,6 +1186,8 @@
 #define REG_MII_STAT1000                  0x0a    /* 1000BASE-T status           */
 #define PHY_MII_STAT1000_CFG_ERROR_POS    15
 #define PHY_MII_STAT1000_CFG_ERROR_LEN    1
+#define PHY_MII_STAT1000_IDLE_ERR_POS     0
+#define PHY_MII_STAT1000_IDLE_ERR_LEN     8
 
 #define REG_MII_MMD_CTRL                  0x0d    /* MMD access control register */
 #define REG_MII_MMD_DATA                  0x0e    /* MMD access data register    */
@@ -1188,9 +1195,17 @@
 #define REG_MII_ESTATUS                   0x0f    /* Extended Status             */
 
 #define REG_MII_SPEC_CTRL                 0x10    /* PHY specific func control   */
+#define PHY_MII_SPEC_CTRL_CROSS_MD_POS    5
+#define PHY_MII_SPEC_CTRL_CROSS_MD_LEN    2
+#define PHY_MII_SPEC_CTRL_CROSS_MDI       0
+#define PHY_MII_SPEC_CTRL_CROSS_MDIX      1
+#define PHY_MII_SPEC_CTRL_CROSS_RESV      2
+#define PHY_MII_SPEC_CTRL_CROSS_AUTO      3
 #define PHY_MII_SPEC_CTRL_CRS_ON_POS      3
 #define PHY_MII_SPEC_CTRL_CRS_ON_LEN      1
 #define REG_MII_SPEC_STATUS               0x11    /* PHY specific status         */
+#define PHY_MII_SPEC_MIDX_STATUS_POS      6
+#define PHY_MII_SPEC_MIDX_STATUS_LEN      1
 #define PHY_MII_SPEC_DUPLEX_POS           13
 #define PHY_MII_SPEC_DUPLEX_LEN           1
 #define REG_MII_INT_MASK                  0x12    /* Interrupt mask register     */
@@ -1219,8 +1234,10 @@
 #define PHY_INT_STAT_LINK_DOWN_LEN      1
 #endif
 #define REG_MII_DOWNG_CTRL              0x14    /* Speed auto downgrade control*/
-#define REG_SMART_SPEED_POS             5
-#define REG_SMART_SPEED_LEN             1
+#define REG_MII_DOWNG_CTRL_DOWN_GRADE_POS  5
+#define REG_MII_DOWNG_CTRL_DOWN_GRADE_LEN  1
+#define REG_MII_DOWNG_CTRL_RETRY_LIMIT_POS 2
+#define REG_MII_DOWNG_CTRL_RETRY_LIMIT_LEN 3
 #define REG_MII_RERRCOUNTER             0x15    /* Receive error counter       */
 
 #define REG_MII_EXT_ADDR                0x1e    /* Extended reg's address      */
@@ -1296,6 +1313,11 @@
 #define REG_MII_EXT_AFE_CONTROL_CLKDAC_AON_POS           13
 #define REG_MII_EXT_AFE_CONTROL_CLKDAC_AON_LEN           1
 #define REG_MII_EXT_AFE_CONTROL_CLKDAC_AON_ON            1
+
+#define REG_MII_EXT_EEE_CONTROL2                         0x34
+#define REG_MII_EXT_EEE_CONTROL2_BYPASS_FAST_LINKDOWN_POS 15
+#define REG_MII_EXT_EEE_CONTROL2_BYPASS_FAST_LINKDOWN_LEN 1
+
 #define REG_MII_EXT_ANALOG_CFG3                          0x52
 #define MII_EXT_ANALOG_CFG3_ADC_START_CFG_POS            14
 #define MII_EXT_ANALOG_CFG3_ADC_START_CFG_LEN            2
@@ -1334,6 +1356,24 @@
 #define REG_MII_EXT_ANALOG_CFG8_137D1D05_VALUE                  0x264c
 
 #define REG_MII_EXT_COMMON_LED_CFG                              0xa00b
+#define REG_MII_EXT_COMMON_LED_CFG_LED0_FORCE_MODE_POS          0x0
+#define REG_MII_EXT_COMMON_LED_CFG_LED0_FORCE_MODE_LEN          0x2
+#define REG_MII_EXT_COMMON_LED_CFG_LED0_FORCE_EN_POS            0x2
+#define REG_MII_EXT_COMMON_LED_CFG_LED0_FORCE_EN_LEN            0x1
+#define REG_MII_EXT_COMMON_LED_CFG_LED1_FORCE_MODE_POS          0x3
+#define REG_MII_EXT_COMMON_LED_CFG_LED1_FORCE_MODE_LEN          0x2
+#define REG_MII_EXT_COMMON_LED_CFG_LED1_FORCE_EN_POS            0x5
+#define REG_MII_EXT_COMMON_LED_CFG_LED1_FORCE_EN_LEN            0x1
+#define REG_MII_EXT_COMMON_LED_CFG_LED2_FORCE_MODE_POS          0x6
+#define REG_MII_EXT_COMMON_LED_CFG_LED2_FORCE_MODE_LEN          0x2
+#define REG_MII_EXT_COMMON_LED_CFG_LED2_FORCE_EN_POS            0x8
+#define REG_MII_EXT_COMMON_LED_CFG_LED2_FORCE_EN_LEN            0x1
+#define REG_MII_EXT_COMMON_LED_CFG_LED_FORCE_EN                 1
+#define REG_MII_EXT_COMMON_LED_CFG_LED_FORCE_OFF                0
+#define REG_MII_EXT_COMMON_LED_CFG_LED_FORCE_ON                 1
+#define REG_MII_EXT_COMMON_LED_CFG_LED_FORCE_MODE1              2
+#define REG_MII_EXT_COMMON_LED_CFG_LED_FORCE_MODE2              3
+
 #define REG_MII_EXT_COMMON_LED0_CFG                             0xa00c
 #define REG_MII_EXT_COMMON_LED0_CFG_VALUE_SOLUTION0             0x2600
 #define REG_MII_EXT_COMMON_LED0_CFG_VALUE_SOLUTION1             0x00
@@ -1389,6 +1429,9 @@
 #define REG_MII_EXT_ENABLE_CLD_NP_WP                            0xeb24
 #define REG_MII_EXT_REG_CLD_REG1                                0x3cc
 #define REG_MII_EXT_ENABLE_CLD_GT_HT_BT                         0x7001
+#define REG_MII_EXT_MSE_THR                                     0xd3
+#define REG_MII_EXT_MSE_THR_RETRAIN                             0x1
+#define REG_MII_EXT_MSE_THR_DEFAULT                             0x176
 #define REG_MMD_EEE_ABILITY_REG                                 0x3c
 #define REG_MMD_EEE_ABILITY_VALUE                               0x06
 
@@ -1534,6 +1577,7 @@
 #define  LTR_CTRL_IDLE_THRE_TIMER_POS           16
 #define  LTR_CTRL_IDLE_THRE_TIMER_LEN           14      /* in 8ns units*/
 #define  LTR_CTRL_IDLE_THRE_TIMER_VAL           0x3fff
+#define  LTR_CTRL_IDLE_THRE_TIMER_VAL_LOW_POWER 0xff
 #define  LTR_CTRL_EN_POS                        0
 #define  LTR_CTRL_EN_LEN                        1
 
@@ -1603,8 +1647,8 @@
 #define  SYS_RESET_REG                          0x152c
 #define  SYS_RESET_POS                          31
 #define  SYS_RESET_LEN                          1
-#define  SYS_RESET_BYPASS_POS                   0
-#define  SYS_RESET_BYPASS_LEN                   1
+#define  SYS_RESET_PRESET_ENABLE_SYS_RST_N_POS  0 //bit0 0: bypass preset   1:preset reset GMAC/EPHY/TOP CSR/INT
+#define  SYS_RESET_PRESET_ENABLE_SYS_RST_N_LEN  1
 
 #define  REG_PCIE_PSM_STATE                     0x1994  /* PCIe PHY power state. */
 #define  PCIE_PSM_STATE_POS                     0
@@ -2066,7 +2110,8 @@
 #define REG_CORRECTABLE_ERROR_MASK_POS          0
 #define REG_CORRECTABLE_ERROR_MASK_LEN          16
 
-#define AISTONEID_137D1D05_ADJUST_SI           0x137d1d05
-#define KX_SERIAL_CPU_TX_PATCH                 0x00011F0A
+#define NIC_PCI_SUBSYSTEMID_FOR_AISTONE         0x137d1d05
+#define NIC_PCI_SUBSYSTEMID_FOR_MS_LTR          0x0DAB1F0A
+#define NIC_PCI_SUBSYSTEMID_FOR_NON_MS_LTR      0x0DAD1F0A
 
-#endif /* __FXGMAC_GMAC_REG_H__ */
+#endif /* __FUXI_GMAC_REG_H__ */

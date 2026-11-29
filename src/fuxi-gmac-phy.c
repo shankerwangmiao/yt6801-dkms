@@ -112,9 +112,21 @@ int fxgmac_phy_force_autoneg(struct fxgmac_pdata *pdata, int autoneg)
 void fxgmac_set_phy_link_ksettings(struct fxgmac_pdata *pdata)
 {
     struct fxgmac_hw_ops *hw_ops = &pdata->hw_ops;
+
     pdata->phy_speed = pdata->expansion.pre_phy_speed;
     pdata->phy_duplex = pdata->expansion.pre_phy_duplex;
     pdata->phy_autoeng = pdata->expansion.pre_phy_autoneg;
+
+    /* In this old architecture, the PHY reset will eventually be done in
+     * phy_config or fxgmac_phy_force_mode.
+     */
+#ifdef FXGMAC_DOWNGRADE_DISABLED
+    hw_ops->phy_downgrade_feature(pdata, 0);
+#endif
+
+#ifdef FXGMAC_PHY_SLEEP_ENABLED
+    hw_ops->enable_phy_sleep(pdata);
+#endif
 
     if (pdata->phy_autoeng || (!pdata->phy_autoeng && pdata->phy_speed == SPEED_1000))
         hw_ops->phy_config(pdata);
@@ -324,11 +336,14 @@ static void fxgmac_phy_link_poll(struct timer_list *t)
 static void fxgmac_phy_link_poll(unsigned long data)
 #endif
 {
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4,15,0))
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,16,0))
+    struct fxgmac_pdata *pdata = timer_container_of(pdata, t, expansion.phy_poll_tm);
+#elif (LINUX_VERSION_CODE >= KERNEL_VERSION(4,15,0))
     struct fxgmac_pdata *pdata = from_timer(pdata, t, expansion.phy_poll_tm);
 #else
     struct fxgmac_pdata *pdata = (struct fxgmac_pdata*)data;
 #endif
+    u8 revid;
 
     if(NULL == pdata->netdev)
     {
@@ -344,6 +359,9 @@ static void fxgmac_phy_link_poll(unsigned long data)
     {
         mod_timer(&pdata->expansion.phy_poll_tm,jiffies + HZ / 2);
         fxgmac_phy_update_link(pdata->netdev);
+        cfg_r8(pdata, REG_PCI_REVID, &revid);
+		if (YT6801_NTO_VER == revid)
+			pdata->hw_ops.retrain_phy_idle_error(pdata);
     }else {
         DPRINTK("fxgmac_phy_timer polling, powerstate changed, %ld, netdev=%lx, tm=%lx\n", pdata->expansion.powerstate, (unsigned long)(pdata->netdev), (unsigned long)&pdata->expansion.phy_poll_tm);
     }
@@ -352,7 +370,9 @@ static void fxgmac_phy_link_poll(unsigned long data)
 
 int fxgmac_phy_timer_init(struct fxgmac_pdata *pdata)
 {
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4,15,0))
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,16,0))
+    timer_init_key(&pdata->expansion.phy_poll_tm, NULL, 0, "fuxi_phy_link_update_timer", NULL);
+#elif (LINUX_VERSION_CODE >= KERNEL_VERSION(4,15,0))
     init_timer_key(&pdata->expansion.phy_poll_tm, NULL, 0, "fuxi_phy_link_update_timer", NULL);
 #else
     init_timer_key(&pdata->expansion.phy_poll_tm, 0, "fuxi_phy_link_update_timer", NULL);
@@ -370,6 +390,10 @@ int fxgmac_phy_timer_init(struct fxgmac_pdata *pdata)
 
 void fxgmac_phy_timer_destroy(struct fxgmac_pdata *pdata)
 {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,2,0))
+    timer_delete_sync(&pdata->expansion.phy_poll_tm);
+#else
     del_timer_sync(&pdata->expansion.phy_poll_tm);
+#endif
     DPRINTK("fxgmac_phy_timer removed\n");
 }
