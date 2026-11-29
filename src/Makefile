@@ -5,8 +5,10 @@
 #
 moderation_en?=1
 moderation_param?=200
-FXGMAC_SMART_SPEED_DISABLE = OFF
-FXGMAC_PHY_SLEEP_ENABLE = OFF
+
+FXGMAC_DOWNGRADE_DISABLED = OFF
+FXGMAC_PHY_SLEEP_ENABLED = OFF
+FXGMAC_TX_PAUSE_ENABLED = OFF
 FXGMAC_ASPM_ENABLED = OFF
 FXGMAC_NOT_USE_PAGE_MAPPING = OFF
 FXGMAC_ZERO_COPY = OFF
@@ -16,48 +18,56 @@ FXGMAC_EPHY_LOOPBACK_DETECT_ENABLED = OFF
 FXGMAC_USE_STATIC_ALLOC = ON
 
 obj-m += yt6801.o
-EXTRA_CFLAGS += -I$(PWD)
-EXTRA_CFLAGS += -Wall -g -fstack-protector-all -Wl,-z,noexecstack -Wl,-z,relro -Wl,-z,now -Wl,--disable-new-dtags,--rpath
+ccflags-y += -I$(PWD)
+ccflags-y += -Wall -g
+#ccflags-y += -Wl,-z,noexecstack -Wl,-z,relro -Wl,-z,now -Wl,--disable-new-dtags,--rpath
+#ccflags-y += -fstack-protector-all
 
-EXTRA_CFLAGS += -DFXGMAC_INT_MODERATION_ENABLED=$(moderation_en)
-EXTRA_CFLAGS += -DINT_MOD_IN_US=$(moderation_param)
+ccflags-y += -DFXGMAC_INT_MODERATION_ENABLED=$(moderation_en)
+ccflags-y += -DINT_MOD_IN_US=$(moderation_param)
 
-ifeq (,$(filter OFF off, $(FXGMAC_SMART_SPEED_DISABLE)))
-	EXTRA_CFLAGS += -DFXGMAC_SMART_SPEED_DISABLE
+ifeq (,$(filter OFF off, $(FXGMAC_DOWNGRADE_DISABLED)))
+	ccflags-y += -DFXGMAC_DOWNGRADE_DISABLED
 endif
 
-ifeq (,$(filter OFF off, $(FXGMAC_PHY_SLEEP_ENABLE)))
-	EXTRA_CFLAGS += -DFXGMAC_PHY_SLEEP_ENABLE
+ifeq (,$(filter OFF off, $(FXGMAC_PHY_SLEEP_ENABLED)))
+	ccflags-y += -DFXGMAC_PHY_SLEEP_ENABLED
+endif
+
+ifeq (,$(filter OFF off, $(FXGMAC_TX_PAUSE_ENABLED)))
+	ccflags-y += -DFXGMAC_TX_PAUSE_ENABLED=1
+else
+	ccflags-y += -DFXGMAC_TX_PAUSE_ENABLED=0
 endif
 
 ifeq (,$(filter OFF off, $(FXGMAC_NOT_USE_PAGE_MAPPING)))
-	EXTRA_CFLAGS += -DFXGMAC_NOT_USE_PAGE_MAPPING
+	ccflags-y += -DFXGMAC_NOT_USE_PAGE_MAPPING
 	ifeq (,$(filter OFF off, $(FXGMAC_ZERO_COPY)))
-		EXTRA_CFLAGS += -DFXGMAC_ZERO_COPY
+		ccflags-y += -DFXGMAC_ZERO_COPY
 	endif
 endif
 
 ifeq (,$(filter OFF off, $(FXGMAC_DEBUG)))
-	EXTRA_CFLAGS += -DFXGMAC_DEBUG
+	ccflags-y += -DFXGMAC_DEBUG
 endif
 
 ifeq (,$(filter OFF off, $(FXGMAC_TX_DMA_MAP_SINGLE)))
-	EXTRA_CFLAGS += -DFXGMAC_TX_DMA_MAP_SINGLE
+	ccflags-y += -DFXGMAC_TX_DMA_MAP_SINGLE
 endif
 
 ifeq (,$(filter OFF off, $(FXGMAC_EPHY_LOOPBACK_DETECT_ENABLED)))
-	EXTRA_CFLAGS += -DFXGMAC_EPHY_LOOPBACK_DETECT_ENABLED
+	ccflags-y += -DFXGMAC_EPHY_LOOPBACK_DETECT_ENABLED
 endif
 
 ifeq (,$(filter OFF off, $(FXGMAC_ASPM_ENABLED)))
-	EXTRA_CFLAGS += -DFXGMAC_ASPM_ENABLED
+	ccflags-y += -DFXGMAC_ASPM_ENABLED
 endif
 
 ifeq (,$(filter OFF off, $(FXGMAC_USE_STATIC_ALLOC)))
-	EXTRA_CFLAGS += -DFXGMAC_USE_STATIC_ALLOC
+	ccflags-y += -DFXGMAC_USE_STATIC_ALLOC
 endif
 
-yt6801-objs :=  fuxi-gmac-common.o fuxi-gmac-desc.o fuxi-gmac-ethtool.o fuxi-gmac-hw.o fuxi-gmac-net.o fuxi-gmac-pci.o fuxi-gmac-phy.o fuxi-efuse.o  fuxi-gmac-ioctl.o
+yt6801-objs := fuxi-gmac-common.o fuxi-gmac-desc.o fuxi-gmac-ethtool.o fuxi-gmac-hw.o fuxi-gmac-net.o fuxi-gmac-pci.o fuxi-gmac-phy.o fuxi-efuse.o fuxi-gmac-ioctl.o
 
 BASEDIR := /lib/modules/$(shell uname -r)
 KERNELDIR ?= $(BASEDIR)/build
@@ -92,8 +102,31 @@ ifneq (, $(findstring Kylin, $(OS_NAME)))
 	SYS_TYPE := kylin
 endif
 
+.PHONY: build
+build: modules
+
+.PHONY: help
+help:
+	@echo "Available targets:"
+	@echo "  build     - Incremental build (default)"
+	@echo "  all       - Clean rebuild"
+	@echo "  clean     - Clean build artifacts"
+	@echo "  install   - Install the module"
+	@echo "  uninstall - Uninstall the module"
+	@echo "  reload    - Reload the module (rmmod + insmod)"
+	@echo "  vars      - Print build variables"
+
 .PHONY: all
-all: print_vars clean modules
+all: clean modules
+
+.PHONY: vars
+vars: print_vars
+
+.PHONY: reload
+reload: build
+	@-rmmod yt6801 2>/dev/null; \
+	insmod $(PWD)/yt6801.ko; \
+	echo "Module reloaded."
 
 print_vars:
 	@echo
@@ -121,6 +154,7 @@ endif
 clean:
 	$(MAKE) -C $(KERNELDIR) M=$(PWD) clean
 	@rm -f *.o
+
 .PHONY:install
 install:
 	$(MAKE) -C $(KERNELDIR) M=$(PWD) INSTALL_MOD_DIR=$(YTDIR) modules_install

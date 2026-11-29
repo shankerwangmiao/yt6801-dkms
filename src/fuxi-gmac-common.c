@@ -25,6 +25,141 @@ static int debug = 16;
 module_param(debug, int, 0644);
 MODULE_PARM_DESC(debug, "FUXI ethernet debug level (0=none,...,16=all)");
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5,14,0))
+	#include <linux/panic_notifier.h>
+#else
+	#include <linux/notifier.h>
+#endif
+
+#include <linux/reboot.h>
+
+static int __fxgmac_check_exit(struct net_device *netdev)
+{
+	struct fxgmac_hw_ops *hw_ops = NULL;
+	struct fxgmac_pdata *pdata = NULL;
+	struct pci_dev *pdev = NULL;
+	struct device *parent = NULL;
+	u16 vendor_id;
+	u16 device_id;
+	u16 svid;
+	u16 ssid;
+
+	//pr_emerg(" %s start \n", __FUNCTION__);
+
+	parent = netdev->dev.parent;
+	if (!parent || !dev_is_pci(parent)) {
+
+	    pr_err("Error: Network device not attached to PCI bus\n");
+	    return -ENODEV;
+	}
+
+	pdev = to_pci_dev(parent);
+
+	vendor_id  = pdev->vendor;
+	device_id  = pdev->device;
+	svid       = pdev->subsystem_vendor;
+	ssid       = pdev->subsystem_device;
+	//pr_info("PCIe ID: %04x:%04x (SVID:SSD = %04x:%04x)\n",vendor_id, device_id, svid, ssid);
+	
+	if (vendor_id != 0x1f0a  || device_id != PCI_DEVICE_ID_FUXI)
+	{
+		pr_emerg("Error: not yt dev, skip \n");
+		//pr_info("PCIe ID: %04x:%04x (SVID:SSD = %04x:%04x)\n",vendor_id, device_id, svid, ssid);
+		return -EINVAL;
+	}
+	
+	pdata = netdev_priv(netdev);
+	if(!pdata)
+	{
+		pr_emerg("Error: pdata is null \n");
+		return -EINVAL;
+	}
+
+	pr_info("PCIe ID: %04x:%04x (SVID:SSD = %04x:%04x)\n",vendor_id, device_id, svid, ssid);
+
+	hw_ops = &pdata->hw_ops;
+	pr_emerg(" exit start \n");
+	hw_ops->reset(pdata);
+	pr_emerg(" %s end \n", __FUNCTION__);
+
+	return 0;
+}
+
+static int __fxgmac_exit(void)
+{
+	struct net_device *dev;
+
+	//pr_emerg(" %s start \n", __FUNCTION__);
+
+	for_each_netdev(&init_net, dev) {
+		__fxgmac_check_exit(dev);
+		//netif_stop_queue(dev);
+	}
+
+	//pr_emerg(" %s end \n", __FUNCTION__);
+
+	return 0;
+}
+
+static int fxgmac_panic_notifier(struct notifier_block *nb, 
+                            unsigned long event, 
+                            void *data) {
+   // char *panic_msg = (char *)data;
+   // pr_emerg(" CUSTOM PANIC HANDLER TRIGGERED \n");
+   // pr_emerg("Panic reason: %s\n", panic_msg);
+   
+    __fxgmac_exit();
+
+    return NOTIFY_OK;
+}
+
+static struct notifier_block panic_nb = {
+    .notifier_call = fxgmac_panic_notifier,
+    .priority      = INT_MAX
+};
+
+static bool is_notifier_registered(struct atomic_notifier_head *nh, 
+                                   struct notifier_block *nb) {
+    struct notifier_block *iter;
+
+    rcu_read_lock();
+    iter = rcu_dereference_raw(nh->head);
+    while (iter) {
+        if (iter == nb) {
+            rcu_read_unlock();
+            return true;
+        }
+        iter = rcu_dereference_raw(iter->next);
+    }
+    rcu_read_unlock();
+
+    return false;
+}
+
+static int panic_notifier_init(void) {
+    int ret;
+
+    if (is_notifier_registered(&panic_notifier_list, &panic_nb)) {
+        pr_info("Panic notifier already registered, skipping\n");
+        return 0;
+    }
+
+    ret = atomic_notifier_chain_register(&panic_notifier_list, &panic_nb);
+    if (ret) {
+        pr_err("Failed to register panic notifier\n");
+        return ret;
+    }
+
+    pr_info("Panic notifier registered\n");
+
+    return 0;
+}
+
+static void  panic_notifier_exit(void)
+{
+    atomic_notifier_chain_unregister(&panic_notifier_list, &panic_nb);
+    pr_info("Panic notifier unregistered\n");
+}
 
 static int fxgmac_read_mac_addr(struct fxgmac_pdata *pdata)
 {
@@ -59,13 +194,12 @@ static void fxgmac_default_config(struct fxgmac_pdata *pdata)
     pdata->rx_pbl = DMA_PBL_4;//DMA_PBL_32 20210514
     pdata->tx_threshold = MTL_TX_THRESHOLD_128;
     pdata->rx_threshold = MTL_RX_THRESHOLD_128;
-#if 1
+#if FXGMAC_TX_PAUSE_ENABLED
     pdata->tx_pause = 1;
-    pdata->rx_pause = 1;
 #else
     pdata->tx_pause = 0;
-    pdata->rx_pause = 0;
 #endif
+    pdata->rx_pause = 1;
 #if FXGMAC_RSS_FEATURE_ENABLED
     pdata->rss = 1;
 #else
@@ -84,7 +218,6 @@ static void fxgmac_default_config(struct fxgmac_pdata *pdata)
     pdata->expansion.pre_phy_speed = pdata->phy_speed;
     pdata->expansion.pre_phy_duplex = pdata->phy_duplex;
     pdata->expansion.pre_phy_autoneg = pdata->phy_autoeng;
-    pdata->expansion.recover_phy_state = 0;
     // default to magic
     pdata->expansion.wol = WAKE_MAGIC;
 
@@ -94,10 +227,10 @@ static void fxgmac_default_config(struct fxgmac_pdata *pdata)
     pdata->expansion.aspm_work_active = false;
 #endif
 
-#ifdef FXGMAC_SMART_SPEED_DISABLE
-    pdata->phy_disablesmartspeed = 1;
+#ifdef FXGMAC_DOWNGRADE_DISABLED
+    pdata->phy_downgrade = 0;
 #else
-    pdata->phy_disablesmartspeed = 0;
+    pdata->phy_downgrade = 1;
 #endif
 
     strscpy(pdata->drv_name, FXGMAC_DRV_NAME, sizeof(pdata->drv_name));
@@ -161,6 +294,8 @@ int fxgmac_init(struct fxgmac_pdata *pdata, bool save_private_reg)
             dev_err(pdata->dev, "dma_set_mask_and_coherent failed\n");
             return ret;
         }
+    } else {
+        netdev->features |= NETIF_F_HIGHDMA;
     }
 
     /* Channel and ring params initializtion
@@ -307,9 +442,11 @@ int fxgmac_init(struct fxgmac_pdata *pdata, bool save_private_reg)
 
     netdev->hw_features |= NETIF_F_HW_VLAN_CTAG_RX;
     pdata->vlan_strip = 1;
+#if 0
     if (pdata->hw_feat.sa_vlan_ins) {
         netdev->hw_features |= NETIF_F_HW_VLAN_CTAG_TX;
     }
+#endif
 #if FXGMAC_FILTER_SINGLE_VLAN_ENABLED
     /* only can filter one vlan id */
     pdata->hw_feat.vlhash = 1 ;
@@ -346,6 +483,7 @@ int fxgmac_init(struct fxgmac_pdata *pdata, bool save_private_reg)
     pdata->rx_frames = FXGMAC_INIT_DMA_RX_FRAMES;
 
     mutex_init(&pdata->expansion.mutex);
+    spin_lock_init(&pdata->expansion.ier_lock);
 
     DPRINTK("fxgmac_init callout,ok.\n");
 
@@ -452,6 +590,34 @@ enable_msi_interrupt:
 #endif
 }
 
+static int fxgmac_pcie_check(struct fxgmac_pdata *pdata)
+{
+	u32 cfg_pci_cmd, pci_cmd_ok = 0;
+	u32 cfg_mem_base = 0;
+	u32 cfg_mem_base_hi = 0;
+	int ret = 0;
+
+	pci_cmd_ok = FXGMAC_SET_REG_BITS(pci_cmd_ok, PCI_COMAMND_MEM_SPACE_POS,
+		PCI_COMAMND_MEM_SPACE_LEN, 1);
+	pci_cmd_ok = FXGMAC_SET_REG_BITS(pci_cmd_ok, PCI_COMMAND_MASTER_POS,
+		PCI_COMMAND_MASTER_LEN, 1);
+
+	cfg_r32(pdata, REG_PCI_COMMAND, &cfg_pci_cmd);
+	if ((cfg_pci_cmd & pci_cmd_ok) != pci_cmd_ok) {
+		dev_err(pdata->dev, "PCIe cfg cmd err:%x\n", cfg_pci_cmd);
+		ret = -EIO;
+	}
+
+	cfg_r32(pdata, REG_MEM_BASE, &cfg_mem_base);
+	cfg_r32(pdata, REG_MEM_BASE_HI, &cfg_mem_base_hi);
+	if (cfg_mem_base_hi == 0 && ((cfg_mem_base >> 4) == 0)) {
+		dev_err(pdata->dev, "PCIe cfg bar err:%x %x\n", cfg_mem_base_hi, cfg_mem_base);
+		ret = -EIO;
+	}
+
+	return ret;
+}
+
 int fxgmac_drv_probe(struct device *dev, struct fxgmac_resources *res)
 {
     struct fxgmac_pdata *pdata;
@@ -490,6 +656,12 @@ int fxgmac_drv_probe(struct device *dev, struct fxgmac_resources *res)
     pdata->base_mem = res->addr;
     pdata->mac_regs = pdata->mac_regs + FXGMAC_MAC_REGS_OFFSET;
 
+    ret = fxgmac_pcie_check(pdata);
+    if (ret < 0) {
+        dev_err(dev, "fxgmac_pcie_check failed.\n");
+        goto err_free_netdev;
+    }
+
     ret = fxgmac_init(pdata, true);
     if (ret) {
         dev_err(dev, "fxgmac init failed\n");
@@ -507,6 +679,8 @@ int fxgmac_drv_probe(struct device *dev, struct fxgmac_resources *res)
     if(netif_msg_drv(pdata))
         DPRINTK("fxgamc_drv_prob callout, netdev num_tx_q=%u\n",
                                     netdev->real_num_tx_queues);
+
+    panic_notifier_init();
 
     return 0;
 
@@ -527,6 +701,7 @@ int fxgmac_drv_remove(struct device *dev)
 
     unregister_netdev(netdev);
     free_netdev(netdev);
+    panic_notifier_exit();
 
     return 0;
 }

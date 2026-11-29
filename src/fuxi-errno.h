@@ -16,8 +16,8 @@
  *
  */
 
-#ifndef __FXGMAC_ERROR_H__
-#define __FXGMAC_ERROR_H__
+#ifndef __FUXI_ERROR_H__
+#define __FUXI_ERROR_H__
 
 #define EOK              0
 
@@ -175,5 +175,5 @@
 
 #define EHWPOISON       133     /* Memory page has hardware error */
 
-#endif  // __FXGMAC_ERROR_H__
+#endif  // __FUXI_ERROR_H__
 

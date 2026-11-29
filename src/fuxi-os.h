@@ -17,8 +17,8 @@
  */
 
 
-#ifndef __FXGMAC_OS_H__
-#define __FXGMAC_OS_H__
+#ifndef __FUXI_OS_H__
+#define __FUXI_OS_H__
 
 #include <linux/dma-mapping.h>
 //#include <linux/timecounter.h>
@@ -92,7 +92,7 @@ struct fxgmac_ring;
 struct fxgmac_pdata;
 struct fxgmac_channel;
 
-#define FXGMAC_DRV_VERSION                  "1.0.31"
+#define FXGMAC_DRV_VERSION                  "1.0.35"
 
 #ifdef CONFIG_PCI_MSI
 /* undefined for legacy interrupt mode */
@@ -176,22 +176,20 @@ struct fxgmac_channel;
 #endif
 #define FXGMAC_RSS_HASH_KEY_LINUX	1 /* 0:hard to default rss key ;1: normal hash key process from Linux. */
 
-/* WOL features */
-#define FXGMAC_WOL_FEATURE_ENABLED	1 /* 1:enable wol ; 0: wol not included. */
 /* since wol upon link will cause issue, disabled it always. */
 #define FXGMAC_WOL_UPON_EPHY_LINK	1 /* 1:enable ephy link change wol ; 0: ephy link change wol is not supported. */
 
 /* Pause features */
 #define FXGMAC_PAUSE_FEATURE_ENABLED	1 /* 1:enable flow control/pause framce ; 0: flow control/pause frame not included. */
 
-/* ARP offload engine (AOE) */
-#define FXGMAC_AOE_FEATURE_ENABLED	1 /* 1:enable arp offload engine ; 0: aoe is not included. */
-
-/* NS offload engine */
-#define FXGMAC_NS_OFFLOAD_ENABLED	1 /* 1:enable NS offload for IPv6 ; 0: NS is not included. */
-
 /* for fpga ver after, which needs release phy before set of MAC tx/rx */
 #define FXGMAC_TXRX_EN_AFTER_PHY_RELEASE	1 /* 1:release ephy before mac tx/rx bits are set. */
+
+/* ARP offload engine (AOE) */
+#define FXGMAC_AOE_FEATURE_ENABLED    1 /* 1:enable arp offload engine ; 0: aoe is not included. */
+
+/* NS offload engine */
+#define FXGMAC_NS_OFFLOAD_ENABLED    1 /* 1:enable NS offload for IPv6 ; 0: NS is not included. */
 
 /*  power management features */
 #define FXGMAC_PM_FEATURE_ENABLED	1 /* 1:enable PM ; 0: PM not included. */
@@ -215,8 +213,6 @@ struct fxgmac_channel;
 #define FXGMAC_MISC_INT_HANDLE_FEATURE_ENABLED             0
 
 #define FXGMAC_ESD_RESTORE_PCIE_CFG
-
-#define FXGMAC_WOL_INTEGRATED_WOL_PARAMETER
 
 #define FXGMAC_LINK_SPEED_CHECK_PHY_LINK
 
@@ -730,7 +726,12 @@ typedef struct fxgmac_pdata_of_platform
     bool                            aspm_work_active;
 #endif
     bool                            recover_from_aspm;
-
+    /* Serializes the read-modify-write of the per-channel DMA_CH_IER
+     * register used for source-level interrupt masking. Channel 0's RX
+     * (RIE) and TX (TIE) enable bits live in the same DMA_CH_IER but are
+     * driven by two different MSI-X vectors that can run on different CPUs.
+     */
+    spinlock_t                      ier_lock;
     u32                             int_flags; /* legacy, msi or msix */
 #ifdef CONFIG_PCI_MSI
     struct msix_entry               *msix_entries;
@@ -747,7 +748,6 @@ typedef struct fxgmac_pdata_of_platform
     struct napi_struct              napi_misc;
     int                             misc_irq;
 #endif
-    u8                              recover_phy_state;
     char                            misc_irq_name[IFNAMSIZ + 32];
     bool                            phy_link;
     bool                            fxgmac_test_tso_flag;
@@ -820,5 +820,5 @@ void fxgmac_cancel_aspm_config_work(struct fxgmac_pdata *pdata);
 bool fxgmac_aspm_action_linkup(struct fxgmac_pdata *pdata);
 #endif
 
-#endif /* __FXGMAC_OS_H__ */
+#endif /* __FUXI_OS_H__ */
 

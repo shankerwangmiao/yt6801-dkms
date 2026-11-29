@@ -417,7 +417,7 @@ static int fxgmac_alloc_channels(struct fxgmac_pdata *pdata)
 #endif
     for (i = 0, channel = channel_head; i < pdata->channel_count;
         i++, channel++) {
-        snprintf(channel->name, sizeof(channel->name), "channel-%u", i);
+        snprintf(channel->name, sizeof(channel->name), "channel-%d", i);
         channel->pdata = pdata;
         channel->queue_index = i;
         channel->dma_regs = pdata->mac_regs + DMA_CH_BASE +

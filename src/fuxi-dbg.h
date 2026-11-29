@@ -16,8 +16,8 @@
  *
  */
 
-#ifndef _MP_DBG_H
-#define _MP_DBG_H
+#ifndef _FUXI_DBG_H
+#define _FUXI_DBG_H
 
 //
 // Message verbosity: lower values indicate higher urgency
@@ -29,4 +29,4 @@
 #define MP_INFO         4
 #define MP_LOUD         5
 
-#endif  // _MP_DBG_H
+#endif  // _FUXI_DBG_H
