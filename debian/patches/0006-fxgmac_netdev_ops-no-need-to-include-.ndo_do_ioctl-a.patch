@@ -5,7 +5,6 @@ Subject: fxgmac_netdev_ops: no need to include .ndo_do_ioctl after 7.4
 It has been splited since 5.15
 
 Forwarded: not-needed
-
 ---
  src/fuxi-gmac-net.c | 2 ++
  1 file changed, 2 insertions(+)
@@ -14,7 +13,7 @@ diff --git a/src/fuxi-gmac-net.c b/src/fuxi-gmac-net.c
 index de96f21..333a173 100644
 --- a/src/fuxi-gmac-net.c
 +++ b/src/fuxi-gmac-net.c
-@@ -2313,7 +2313,9 @@ static const struct net_device_ops fxgmac_netdev_ops = {
+@@ -2408,7 +2408,9 @@ static const struct net_device_ops fxgmac_netdev_ops = {
  
      .ndo_set_mac_address    = fxgmac_set_mac_address,
      .ndo_validate_addr      = eth_validate_addr,

@@ -1,0 +1,18 @@
+From: Miao Wang <shankerwangmiao@gmail.com>
+Date: Mon, 30 Nov 2026 00:34:36 +0800
+Subject: kbuild: Update definations following Makefile
+
+---
+ src/Kbuild | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/src/Kbuild b/src/Kbuild
+index 86cb6d3..083d7a3 100644
+--- a/src/Kbuild
++++ b/src/Kbuild
+@@ -2,3 +2,5 @@ yt6801-objs := fuxi-gmac-common.o fuxi-gmac-desc.o fuxi-gmac-ethtool.o fuxi-gmac
+ obj-m += yt6801.o
+ ccflags-y += -DFXGMAC_ASPM_ENABLED -DFXGMAC_EPHY_LOOPBACK_DETECT_ENABLED
+ ccflags-y += -DFXGMAC_INT_MODERATION_ENABLED=1 -DINT_MOD_IN_US=200
++ccflags-y += -DFXGMAC_TX_PAUSE_ENABLED=1
++ccflags-y += -DFXGMAC_PHY_SLEEP_ENABLED
